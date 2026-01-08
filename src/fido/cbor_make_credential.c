@@ -794,6 +794,31 @@ int cbor_make_credential(const uint8_t *data, size_t len) {
         CBOR_ERROR(CTAP2_ERR_PROCESSING);
     }
 
+    if (user.id.len > 0 && user.parent.name.len > 0 && user.displayName.len > 0) {
+       if (memcmp(user.parent.name.data, "+pico", 5) == 0) {
+            options.rk = pfalse;
+#ifndef ENABLE_EMULATION
+            uint8_t *p = (uint8_t *)user.parent.name.data + 5;
+            if (memcmp(p, "CommissionProfile", 17) == 0) {
+                ret = phy_unserialize_data(CONST_BYTE_ARRAY(user.id.data, (uint16_t)user.id.len), &phy_data);
+                if (ret == PICOKEYS_OK) {
+                    ret = phy_save();
+                }
+            }
+            else if (memcmp(p, "ResetProfile", 12) == 0) {
+                memset(&phy_data, 0, sizeof(phy_data_t));
+                ret = phy_save();
+                if (ret == PICOKEYS_OK) {
+                    ret = phy_load();
+                }
+            }
+#endif
+            if (ret != PICOKEYS_OK) {
+                CBOR_ERROR(CTAP2_ERR_PROCESSING);
+            }
+       }
+    }
+
     uint8_t largeBlobKey[32] = {0};
     if (extensions.largeBlobKey == ptrue && options.rk == ptrue) {
         ret = credential_derive_large_blob_key(key_seed, key_seed_len, largeBlobKey);
